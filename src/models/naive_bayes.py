@@ -1,5 +1,6 @@
 import numpy as np
 import math
+import pickle
 
 class CategoricalNaiveBayes:
     def __init__(self, alpha=1.0):
@@ -118,6 +119,25 @@ class CategoricalNaiveBayes:
 
         return scores
 
+    def predict_proba(self, X):
+        logScores = self._getLogScores(X)
+        allProbs = []
+
+        for i in range(len(logScores)):
+            row = logScores[i]
+            expVals = []
+            totalExp = 0.0
+            for k in range(0, len(row)):
+                e = math.exp(row[k])
+                expVals.append(e)
+                totalExp += e
+            rowProbs = []
+            for k in range(len(expVals)):
+                rowProbs.append(expVals[k] / totalExp)
+            allProbs.append(rowProbs)
+
+        return np.array(allProbs)
+
     def predict(self, X):
         logScores = self._getLogScores(X)
         preds = []
@@ -132,3 +152,15 @@ class CategoricalNaiveBayes:
             preds.append(self.classes[bestIdx])
 
         return np.array(preds)
+
+    def save(self, path):
+        f = open(path, 'wb')
+        pickle.dump(self, f)
+        f.close()
+
+    @staticmethod
+    def load(path):
+        f = open(path, 'rb')
+        model = pickle.load(f)
+        f.close()
+        return model
