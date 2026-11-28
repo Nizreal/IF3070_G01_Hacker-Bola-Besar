@@ -30,6 +30,7 @@ class CategoricalNaiveBayes:
         for i in range(numSamples):
             if y[i] not in classList:
                 classList.append(y[i])
+        classList.sort()
         self.classes = np.array(classList)
 
         self._classPriors = {}
@@ -125,10 +126,16 @@ class CategoricalNaiveBayes:
 
         for i in range(len(logScores)):
             row = logScores[i]
+            # prevent exp overflow
+            maxVal = row[0]
+            for k in range(1, len(row)):
+                if row[k] > maxVal:
+                    maxVal = row[k]
+
             expVals = []
             totalExp = 0.0
             for k in range(0, len(row)):
-                e = math.exp(row[k])
+                e = math.exp(row[k] - maxVal)
                 expVals.append(e)
                 totalExp += e
             rowProbs = []
