@@ -8,8 +8,16 @@ class CategoricalNaiveBayes:
         self.numFeatures = 0
 
         self._classPriors = {}
+        self._classCounts = {}
         self._featureProbs = {}
         self._featureValues = {}
+
+    def _isMissing(self, val):
+        if (val == None):
+            return True
+        if val != val: # nan check
+            return True
+        return False
 
     def fit(self, X, y):
         X = np.array(X)
@@ -24,13 +32,16 @@ class CategoricalNaiveBayes:
         self.classes = np.array(classList)
 
         self._classPriors = {}
+        self._classCounts = {}
         self._featureProbs = {}
         self._featureValues = {}
 
         for j in range(self.numFeatures):
             vals = set()
             for i in range(numSamples):
-                vals.add(X[i][j])
+                val = X[i][j]
+                if not self._isMissing(val):
+                    vals.add(val)
             self._featureValues[j] = list(vals)
 
         for c in self.classes:
@@ -41,24 +52,30 @@ class CategoricalNaiveBayes:
 
             countC = len(rowsC)
             self._classPriors[c] = countC / numSamples
+            self._classCounts[c] = {}
             self._featureProbs[c] = {}
 
             for j in range(self.numFeatures):
                 possibleVals = self._featureValues[j]
                 numVals = len(possibleVals)
                 counts = {}
+                validCount = 0
 
                 for i in range(countC):
                     val = rowsC[i][j]
+                    if self._isMissing(val):
+                        continue
+                    validCount += 1
                     if val in counts:
                         counts[val] += 1
                     else:
                         counts[val] = 1
 
+                self._classCounts[c][j] = validCount
                 probs = {}
                 if numVals > 0:
                     # laplace smoothing
-                    denom = countC + self.alpha*numVals
+                    denom = validCount + self.alpha*numVals
                     for v in possibleVals:
                         cnt = 0
                         if v in counts:
@@ -82,10 +99,20 @@ class CategoricalNaiveBayes:
                 logProb = math.log(self._classPriors[c])
                 for j in range(self.numFeatures):
                     val = row[j]
+                    if self._isMissing(val):
+                        continue
+
                     probs = self._featureProbs[c][j]
                     if val in probs:
                         if probs[val] > 0:
                             logProb += math.log(probs[val])
+                    else:
+                        # unseen value
+                        numVals = len(self._featureValues[j])
+                        if numVals > 0 and self.alpha > 0:
+                            validC = self._classCounts[c][j]
+                            unseenProb = self.alpha / (validC + self.alpha * (numVals + 1))
+                            logProb += math.log(unseenProb)
                 rowScores.append(logProb)
             scores.append(rowScores)
 
