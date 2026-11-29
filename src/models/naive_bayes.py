@@ -3,8 +3,10 @@ import math
 import pickle
 
 class CategoricalNaiveBayes:
-    def __init__(self, alpha=1.0):
+    def __init__(self, alpha=1.0, feature_weights=None):
         self.alpha = float(alpha)
+        self.feature_weights = feature_weights
+        self.weights = None
         self.classes = None
         self.numFeatures = 0
 
@@ -19,6 +21,83 @@ class CategoricalNaiveBayes:
         if val != val: # nan check
             return True
         return False
+
+    def _calcSU(self, colA, colB):
+        countsA = {}
+        countsB = {}
+        countsAB = {}
+        total = 0
+
+        for i in range(0, len(colA)):
+            a = colA[i]
+            b = colB[i]
+            if self._isMissing(a) or self._isMissing(b):
+                continue
+
+            total += 1
+            if a in countsA:
+                countsA[a] += 1
+            else:
+                countsA[a] = 1
+
+            if b in countsB:
+                countsB[b] += 1
+            else:
+                countsB[b] = 1
+
+            pair = (a, b)
+            if pair in countsAB:
+                countsAB[pair] += 1
+            else:
+                countsAB[pair] = 1
+
+        hA = 0.0
+        for k in countsA:
+            p = countsA[k] / total
+            hA = hA - (p * math.log(p))
+        hB = 0.0
+        for k in countsB:
+            p = countsB[k] / total
+            hB = hB - (p * math.log(p))
+
+        mi = 0.0
+        for pair in countsAB:
+            a = pair[0]
+            b = pair[1]
+            pAB = countsAB[pair] / total
+            pA = countsA[a] / total
+            pB = countsB[b] / total
+            mi += pAB * math.log(pAB / (pA * pB))
+
+        return (2.0*mi) / (hA+hB)
+
+    # CFW weighting (Jiang et al 2019)
+    def _computeCfwWeights(self, X, y):
+        n = self.numFeatures
+        cols = []
+        for j in range(0, n):
+            col = []
+            for r in range(len(X)):
+                col.append(X[r][j])
+            cols.append(col)
+
+        rel = [0.0] * n
+        for i in range(n):
+            rel[i] = self._calcSU(cols[i], y)
+
+        redSum = [0.0] * n
+        for i in range(n):
+            for j in range(i+1, n):
+                su = self._calcSU(cols[i], cols[j])
+                redSum[i] += su
+                redSum[j] += su
+
+        weights = []
+        for i in range(n):
+            avgRed = redSum[i] / (n-1)
+            d = rel[i] - avgRed
+            weights.append(1.0 / (1.0 + math.exp(-d)))
+        return np.array(weights)
 
     def fit(self, X, y):
         X = np.array(X)
@@ -85,6 +164,18 @@ class CategoricalNaiveBayes:
                         probs[v] = (cnt+self.alpha) / denom
                 self._featureProbs[c][j] = probs
 
+        if self.feature_weights is None:
+            self.weights = np.array([1.0] * self.numFeatures)
+        elif self.feature_weights == 'cfw':
+            self.weights = self._computeCfwWeights(X, y)
+        else:
+            w = []
+            for item in self.feature_weights:
+                w.append(float(item))
+            if len(w) != self.numFeatures:
+                raise ValueError("feature_weights length doesnt match feature count")
+            self.weights = np.array(w)
+
         return self
 
     def _getLogScores(self, X):
@@ -100,6 +191,7 @@ class CategoricalNaiveBayes:
                 c = self.classes[cIdx]
                 logProb = math.log(self._classPriors[c])
                 for j in range(self.numFeatures):
+                    w = self.weights[j]
                     val = row[j]
                     if self._isMissing(val):
                         continue
@@ -107,14 +199,14 @@ class CategoricalNaiveBayes:
                     probs = self._featureProbs[c][j]
                     if val in probs:
                         if probs[val] > 0:
-                            logProb += math.log(probs[val])
+                            logProb += w * math.log(probs[val])
                     else:
                         # unseen value
                         numVals = len(self._featureValues[j])
                         if numVals > 0 and self.alpha > 0:
                             validC = self._classCounts[c][j]
                             unseenProb = self.alpha / (validC + self.alpha * (numVals + 1))
-                            logProb += math.log(unseenProb)
+                            logProb += w * math.log(unseenProb)
                 rowScores.append(logProb)
             scores.append(rowScores)
 
