@@ -51,6 +51,9 @@ class CategoricalNaiveBayes:
             else:
                 countsAB[pair] = 1
 
+        if (total == 0):
+            return 0.0
+
         hA = 0.0
         for k in countsA:
             p = countsA[k] / total
@@ -59,6 +62,9 @@ class CategoricalNaiveBayes:
         for k in countsB:
             p = countsB[k] / total
             hB = hB - (p * math.log(p))
+
+        if (hA + hB == 0):
+            return 0.0
 
         mi = 0.0
         for pair in countsAB:
@@ -94,7 +100,10 @@ class CategoricalNaiveBayes:
 
         weights = []
         for i in range(n):
-            avgRed = redSum[i] / (n-1)
+            if (n > 1):
+                avgRed = redSum[i] / (n-1)
+            else:
+                avgRed = 0.0
             d = rel[i] - avgRed
             weights.append(1.0 / (1.0 + math.exp(-d)))
         return np.array(weights)
@@ -166,7 +175,7 @@ class CategoricalNaiveBayes:
 
         if self.feature_weights is None:
             self.weights = np.array([1.0] * self.numFeatures)
-        elif self.feature_weights == 'cfw':
+        elif type(self.feature_weights) == str and self.feature_weights == 'cfw':
             self.weights = self._computeCfwWeights(X, y)
         else:
             w = []
@@ -192,6 +201,8 @@ class CategoricalNaiveBayes:
                 logProb = math.log(self._classPriors[c])
                 for j in range(self.numFeatures):
                     w = self.weights[j]
+                    if (w == 0):
+                        continue
                     val = row[j]
                     if self._isMissing(val):
                         continue
