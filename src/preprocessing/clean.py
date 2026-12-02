@@ -14,12 +14,16 @@ def clean_phishing(df, fix_nan=True):
 
 
 def clean_bola(df):
-    # Same as above
+    # Spasi di tepi nama kategori bisa membuat dua kategori yang sebenarnya sama.
     cleaned = df.copy()
 
     for col in ["posisi_utama", "kaki_dominan", "tipe_badan"]:
         if col in cleaned.columns:
             not_null = cleaned[col].notnull()
+            if not not_null.any():
+                # Pandas dapat membaca kolom kategori yang seluruhnya kosong sebagai angka.
+                cleaned[col] = cleaned[col].astype(object)
+                continue
             cleaned.loc[not_null, col] = cleaned.loc[not_null, col].astype(str).str.strip()
 
     return cleaned

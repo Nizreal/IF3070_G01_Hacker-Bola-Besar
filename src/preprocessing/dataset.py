@@ -1,4 +1,5 @@
 import os
+
 import pandas as pd
 from sklearn.model_selection import train_test_split
 
@@ -18,6 +19,7 @@ def load_bola(folder="data/bola"):
 
 
 def separate_xy(df, id_col="id", target_col="target"):
+    # Pertahankan indeks asli agar ID, fitur, dan target mengacu ke pemain/baris yang sama.
     ids = df[id_col].copy()
     drop_cols = [id_col]
 
@@ -27,7 +29,7 @@ def separate_xy(df, id_col="id", target_col="target"):
     else:
         y = None
 
-    X = df.drop(columns=drop_cols).copy()
+    X = df.drop(columns=drop_cols)
     return ids, X, y
 
 
