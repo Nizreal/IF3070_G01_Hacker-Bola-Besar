@@ -1,3 +1,4 @@
+import pickle
 import numpy as np
 from collections import Counter
 
@@ -33,3 +34,12 @@ class knn():
     # Fungsi Internal untuk perhitungan mencari jarak (euclidean, basically pitagoras type shi)
     def euclidean(self, a, b):
         return np.sqrt(np.sum((a - b)**2))
+
+    def save(self, filepath):
+        with open(filepath, "wb") as f:
+            pickle.dump(self, f)
+
+    @staticmethod
+    def load(filepath):
+        with open(filepath, "rb") as f:
+            return pickle.load(f)
