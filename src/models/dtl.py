@@ -74,7 +74,6 @@ def get_numeric_thresholds(col_values, y, max_candidates=32):
     if len(valid_x) < 2:
         return []
 
-    # Sort by feature value first, then label, matching tuple sorting tie-breaks.
     order = np.lexsort((valid_y, valid_x))
     sorted_x = valid_x[order]
     sorted_y = valid_y[order]
@@ -183,7 +182,6 @@ class DecisionTreeModel:
             numeric = self.col_is_numeric[col_idx]
 
             if numeric:
-                # Convert and filter missing values once per column instead of per threshold.
                 col_float = np.asarray(col_values, dtype=float)
                 valid_mask = ~np.isnan(col_float)
                 valid_x = col_float[valid_mask]
@@ -337,6 +335,78 @@ class DecisionTreeModel:
             else:
                 probs.append(leaf.prob)
         return np.array(probs, dtype=float)
+
+    def plot_tree(self, feature_names=None, top_n=7, save_path=None, figsize=(14, 7)):
+        if self.root is None:
+            raise ValueError("Model belum di-fit.")
+
+        import os
+        import matplotlib.pyplot as plt
+
+        # Pilih top-N percabangan secara BFS dari root.
+        expanded_ids = set()
+        queue = [self.root]
+        while len(queue) > 0:
+            node = queue.pop(0)
+            if node.is_leaf:
+                continue
+            if top_n is not None and len(expanded_ids) >= top_n:
+                break
+            expanded_ids.add(id(node))
+            queue.append(node.left)
+            queue.append(node.right)
+
+        fig, ax = plt.subplots(figsize=figsize)
+        max_depth = [0]
+
+        def draw(node, depth, x_left, x_right):
+            if depth > max_depth[0]:
+                max_depth[0] = depth
+
+            x = (x_left + x_right) / 2.0
+            y = float(-depth)
+            is_expanded = (not node.is_leaf) and (id(node) in expanded_ids)
+
+            if is_expanded:
+                left_x = (x_left + x) / 2.0
+                right_x = (x + x_right) / 2.0
+                child_y = float(-(depth + 1))
+
+                ax.plot([x, left_x], [y, child_y], color="#718096", lw=1.4, zorder=1)
+                ax.plot([x, right_x], [y, child_y], color="#718096", lw=1.4, zorder=1)
+                ax.text((x + left_x) / 2.0, (y + child_y) / 2.0, "True", fontsize=8, ha="center", va="center", bbox={"fc": "white", "ec": "none"}, zorder=2)
+                ax.text((x + right_x) / 2.0, (y + child_y) / 2.0, "False", fontsize=8, ha="center", va="center", bbox={"fc": "white", "ec": "none"}, zorder=2)
+
+                draw(node.left, depth + 1, x_left, x)
+                draw(node.right, depth + 1, x, x_right)
+
+                feat = feature_names[node.feature_idx] if feature_names is not None else f"fitur_{node.feature_idx}"
+                cond = f"<= {node.threshold:.3f}" if node.is_numeric else f"== {node.threshold}"
+                label = f"{feat}\n{cond}"
+                fc, ec = "#ebf8ff", "#3182ce"
+            elif node.is_leaf:
+                label = f"Leaf\nclass={node.prediction}\np={node.prob:.2f}"
+                fc, ec = ("#fff5f5", "#c53030") if node.prediction == 1 else ("#e6fffa", "#2c7a7b")
+            else:
+                label = f"...\nclass={node.prediction}\np={node.prob:.2f}"
+                fc, ec = "#edf2f7", "#718096"
+
+            ax.text(x, y, label, fontsize=8.5, ha="center", va="center", bbox={"boxstyle": "round,pad=0.35", "fc": fc, "ec": ec, "lw": 1.2}, zorder=3)
+
+        draw(self.root, 0, 0.0, 1.0)
+        ax.set_xlim(0.0, 1.0)
+        ax.set_ylim(-max_depth[0] - 0.6, 0.6)
+        ax.axis("off")
+        ax.set_title(f"Decision Tree (Top-{len(expanded_ids)} Percabangan)", fontsize=11, fontweight="bold")
+        fig.tight_layout()
+
+        if save_path is not None:
+            folder = os.path.dirname(str(save_path))
+            if folder:
+                os.makedirs(folder, exist_ok=True)
+            fig.savefig(save_path, dpi=150, bbox_inches="tight")
+
+        return fig
 
     def save(self, filepath):
         with open(filepath, "wb") as f:
