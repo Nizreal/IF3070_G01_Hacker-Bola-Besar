@@ -7,7 +7,5 @@ __pycache__/
 utils/
 output/*
 !output/.gitkeep
-!output/klasifikasi_submission*.csv
-!output/regression_submission*.csv
 !output/dtl_tree.png
 !output/lr_logloss_trajectory.mp4
