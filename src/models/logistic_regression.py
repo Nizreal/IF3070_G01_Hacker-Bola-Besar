@@ -1,14 +1,3 @@
-"""
-Logistic Regression from scratch (NumPy).
-
-Referensi:
-- [15] M. L. Khodra, "Logistic Regression: What & Why," YouTube, 2021.
-- [16] M. L. Khodra, "Logistic Regression: Stochastic Gradient Ascent," YouTube, 2021.
-- [26] GeeksforGeeks, "Logistic Regression in Machine Learning."
-- J. Nocedal & S. J. Wright, Numerical Optimization (2nd ed., 2006), Ch. 7.2
-  (Two-loop L-BFGS recursion untuk optimasi kuasi-Newton; spesifikasi bonus).
-"""
-
 import pickle
 import numpy as np
 
@@ -88,7 +77,6 @@ class logistic_regression:
         return b0_new, b_new
 
     def _fit_lbfgs(self, X, y_bin):
-        """Two-loop L-BFGS dengan Armijo backtracking (Nocedal & Wright, 2006)."""
         if self.penalty not in (None, "l2"):
             raise ValueError("L-BFGS only supports penalty=None or 'l2'.")
         n, d = X.shape
