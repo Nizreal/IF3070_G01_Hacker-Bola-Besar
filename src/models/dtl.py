@@ -20,19 +20,9 @@ def calc_gini(y):
     if total == 0:
         return 0.0
 
-    counts = {}
-    for label in y:
-        if label in counts:
-            counts[label] = counts[label] + 1
-        else:
-            counts[label] = 1
-
-    sum_sq_probs = 0.0
-    for count in counts.values():
-        prob = count / total
-        sum_sq_probs = sum_sq_probs + (prob * prob)
-
-    return 1.0 - sum_sq_probs
+    _, counts = np.unique(y, return_counts=True)
+    probs = counts / total
+    return float(1.0 - np.sum(probs * probs))
 
 
 def majority_class(y):
@@ -76,25 +66,26 @@ def is_numeric_column(col_values):
 
 
 def get_numeric_thresholds(col_values, y, max_candidates=32):
-    pairs = []
-    for i in range(len(col_values)):
-        val = col_values[i]
-        if not is_missing(val):
-            pairs.append((float(val), y[i]))
+    col_float = np.asarray(col_values, dtype=float)
+    valid_mask = ~np.isnan(col_float)
+    valid_x = col_float[valid_mask]
+    valid_y = np.asarray(y)[valid_mask]
 
-    if len(pairs) < 2:
+    if len(valid_x) < 2:
         return []
 
-    pairs.sort()
+    # Sort by feature value first, then label, matching tuple sorting tie-breaks.
+    order = np.lexsort((valid_y, valid_x))
+    sorted_x = valid_x[order]
+    sorted_y = valid_y[order]
 
-    midpoints = []
-    for i in range(len(pairs) - 1):
-        val_now, label_now = pairs[i]
-        val_next, label_next = pairs[i + 1]
-        if val_now != val_next and label_now != label_next:
-            mid = (val_now + val_next) / 2.0
-            if len(midpoints) == 0 or mid != midpoints[-1]:
-                midpoints.append(mid)
+    change_mask = (sorted_x[:-1] != sorted_x[1:]) & (sorted_y[:-1] != sorted_y[1:])
+    change_idx = np.flatnonzero(change_mask)
+    if len(change_idx) == 0:
+        return []
+
+    raw_midpoints = (sorted_x[change_idx] + sorted_x[change_idx + 1]) / 2.0
+    midpoints = np.unique(raw_midpoints).tolist()
 
     if len(midpoints) <= max_candidates:
         return midpoints
@@ -165,6 +156,22 @@ class DecisionTreeModel:
 
         return parent_gini - weighted_gini
 
+    def score_numeric_split(self, valid_x, valid_y, parent_gini, threshold):
+        left_mask = valid_x <= threshold
+        total_valid = len(valid_y)
+        n_left = int(np.sum(left_mask))
+        n_right = total_valid - n_left
+        if n_left == 0 or n_right == 0:
+            return -1.0
+
+        gini_left = calc_gini(valid_y[left_mask])
+        gini_right = calc_gini(valid_y[~left_mask])
+        w_left = n_left / total_valid
+        w_right = n_right / total_valid
+        weighted_gini = (w_left * gini_left) + (w_right * gini_right)
+
+        return parent_gini - weighted_gini
+
     def find_best_split(self, X, y):
         best_gain = -1.0
         best_col = None
@@ -176,19 +183,34 @@ class DecisionTreeModel:
             numeric = self.col_is_numeric[col_idx]
 
             if numeric:
-                candidates = get_numeric_thresholds(col_values, y, self.max_candidates)
+                # Convert and filter missing values once per column instead of per threshold.
+                col_float = np.asarray(col_values, dtype=float)
+                valid_mask = ~np.isnan(col_float)
+                valid_x = col_float[valid_mask]
+                valid_y = y[valid_mask]
+                if len(valid_y) < 2:
+                    continue
+
+                parent_gini = calc_gini(valid_y)
+                candidates = get_numeric_thresholds(valid_x, valid_y, self.max_candidates)
+                for cand in candidates:
+                    gain = self.score_numeric_split(valid_x, valid_y, parent_gini, cand)
+                    if gain > best_gain:
+                        best_gain = gain
+                        best_col = col_idx
+                        best_threshold = cand
             else:
                 candidates = []
                 for val in col_values:
                     if not is_missing(val) and val not in candidates:
                         candidates.append(val)
 
-            for cand in candidates:
-                gain = self.score_split(col_values, y, cand, numeric)
-                if gain > best_gain:
-                    best_gain = gain
-                    best_col = col_idx
-                    best_threshold = cand
+                for cand in candidates:
+                    gain = self.score_split(col_values, y, cand, False)
+                    if gain > best_gain:
+                        best_gain = gain
+                        best_col = col_idx
+                        best_threshold = cand
 
         return best_gain, best_col, best_threshold
 
