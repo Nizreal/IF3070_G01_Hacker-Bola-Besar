@@ -1,5 +1,5 @@
 import numpy as np
-
+import pickle
 
 class LinearRegression:
     def __init__(self, regularization=None, alpha=0.0, n_iterations=50000, tol=1e-6):
@@ -91,7 +91,6 @@ class LinearRegression:
             if self.gradient_norm_ <= self.tol:
                 break
             # Momentum FISTA memakai arah dua iterasi terakhir.
-            # Acuan: Beck & Teboulle (2009), https://doi.org/10.1137/080716542
             next_momentum = (1 + np.sqrt(1 + 4 * momentum**2)) / 2
             point = w + (momentum - 1) / next_momentum * (w - old_w)
             momentum = next_momentum
@@ -115,41 +114,12 @@ class LinearRegression:
             raise ValueError("Input prediksi mengandung NaN atau infinity")
 
         return X @ self.weights + self.bias
+    
+    def save(self, filepath):
+        with open(filepath, "wb") as f:
+            pickle.dump(self, f)
 
-    def save(self, path):
-        # Simpan parameter terlatih dan hyperparameter tanpa pickle.
-        if self.weights is None or self.bias is None:
-            raise ValueError("Model belum dilatih")
-        with open(path, "wb") as file:
-            np.savez(
-                file,
-                weights=self.weights,
-                bias=self.bias,
-                learning_rate="auto",
-                n_iterations=self.n_iterations,
-                regularization=self.regularization or "none",
-                alpha=self.alpha,
-                loss_history=self.loss_history,
-                tol=self.tol,
-                n_iter=self.n_iter_,
-                gradient_norm=self.gradient_norm_,
-                converged=self.converged_,
-            )
-
-    def load(self, path):
-        # Bisa dipakai seperti LinearRegression().load(path).
-        with np.load(path, allow_pickle=False) as data:
-            reg = str(data["regularization"].item())
-            self.__init__(
-                regularization=None if reg == "none" else reg,
-                alpha=float(data["alpha"]),
-                n_iterations=int(data["n_iterations"]),
-                tol=float(data.get("tol", 1e-6)),
-            )
-            self.weights = data["weights"].copy()
-            self.bias = float(data["bias"].item())
-            self.loss_history = data["loss_history"].tolist()
-            self.n_iter_ = int(data.get("n_iter", len(self.loss_history) - 1))
-            self.gradient_norm_ = float(data.get("gradient_norm", np.nan))
-            self.converged_ = bool(data.get("converged", False))
-        return self
+    @staticmethod
+    def load(filepath):
+        with open(filepath, "rb") as f:
+            return pickle.load(f)
