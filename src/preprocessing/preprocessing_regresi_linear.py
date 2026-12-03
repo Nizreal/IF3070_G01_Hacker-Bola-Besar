@@ -317,7 +317,6 @@ def smoothed_price_totals(ages, potentials, log_prices):
     np.add.at(counts, (ages, potentials), 1)
     np.add.at(sums, (ages, potentials), log_prices)
     # Sel usia dan potensi yang berdekatan ikut menyumbang agar tabel lebih stabil.
-    # https://docs.scipy.org/doc/scipy/reference/generated/scipy.ndimage.gaussian_filter.html
     return [gaussian_filter(v, (1.2, 1.4), mode="constant") for v in (counts, sums)]
 
 
