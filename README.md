@@ -31,8 +31,8 @@ IF3070_G01_Hacker-Bola-Besar/
 │   ├── .gitkeep
 │   ├── dtl_tree.png
 │   ├── lr_logloss_trajectory.mp4
-│   ├── regression_submission.csv
-│   └── submission.csv
+│   └── regression_submission.csv
+│   ├── klasifikasi_submission.csv
 └── src/
     ├── models/
     │   ├── dtl.py
@@ -70,7 +70,7 @@ pip install imageio-ffmpeg
 Buka dan jalankan seluruh sel secara berurutan dari root repository melalui Jupyter / VS Code, atau lewat terminal dengan `nbconvert`:
 
 ```bash
-# Notebook Klasifikasi Phishing -> output/submission.csv, output/dtl_tree.png, output/lr_logloss_trajectory.mp4
+# Notebook Klasifikasi Phishing -> output/klasifikasi_submission.csv, output/dtl_tree.png, output/lr_logloss_trajectory.mp4
 jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=1200 src/notebooks/notebook_klasifikasi.ipynb
 
 # Notebook Regresi Sepak Bola -> output/regression_submission.csv
