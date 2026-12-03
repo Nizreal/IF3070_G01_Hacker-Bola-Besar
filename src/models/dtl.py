@@ -1,5 +1,5 @@
-# CART Decision Tree (Gini impurity)
-# References: Breiman et al. (1984), Classification and Regression Trees;
+# CART Decision Tree using Gini Impurity
+# Source Breiman et al. (1984), Classification and Regression Trees
 # scikit-learn documentation (1.10.6 Tree algorithms: CART).
 
 import math
