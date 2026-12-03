@@ -1,6 +1,6 @@
 # CART Decision Tree using Gini Impurity
-# Source Breiman et al. (1984), Classification and Regression Trees
-# scikit-learn documentation (1.10.6 Tree algorithms: CART).
+# Reference: https://www.geeksforgeeks.org/machine-learning/cart-classification-and-regression-tree-in-machine-learning/
+# Reference: https://www.geeksforgeeks.org/machine-learning/implementing-cart-classification-and-regression-tree-in-python/
 
 import math
 import pickle
@@ -64,7 +64,8 @@ def is_numeric_column(col_values):
             return False
     return True
 
-
+# Reference: https://www.geeksforgeeks.org/python/numpy-indexing/
+# Reference: https://www.geeksforgeeks.org/data-analysis/data-cleaning-with-numpy/
 def get_numeric_thresholds(col_values, y, max_candidates=32):
     col_float = np.asarray(col_values, dtype=float)
     valid_mask = ~np.isnan(col_float)
@@ -343,7 +344,6 @@ class DecisionTreeModel:
         import os
         import matplotlib.pyplot as plt
 
-        # Pilih top-N percabangan secara BFS dari root.
         expanded_ids = set()
         queue = [self.root]
         while len(queue) > 0:
